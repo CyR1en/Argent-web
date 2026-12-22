@@ -10,8 +10,8 @@ const LINKS = [
 
 export function Footer() {
   return (
-    <footer className="relative border-t border-hairline bg-ground py-12 text-[13px] leading-[1.65] text-muted">
-      <div className="mx-auto max-w-[1220px] px-4 sm:px-8">
+    <footer className="relative bg-ground py-14 text-[13px] leading-[1.65] text-muted">
+      <div className="mx-auto max-w-[1500px] px-5 sm:px-10 lg:px-14">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2.5">
             <ArgentMark size={22} />
@@ -34,7 +34,7 @@ export function Footer() {
           </nav>
         </div>
 
-        <p className="mt-7 max-w-[100ch] text-[12px] leading-[1.7]">
+        <p className="mt-7 max-w-[100ch] text-[12.5px] leading-[1.7]">
           Built with DINOv3. Subject, Background, and Sky use optional models
           under their own non-commercial terms. Kodak, Portra, Ektar, Gold,
           ColorPlus, UltraMax, and Vision3 are trademarks of Eastman Kodak

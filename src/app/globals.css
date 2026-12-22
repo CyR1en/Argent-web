@@ -5,22 +5,27 @@
   --font-sans: var(--font-hanken), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
   --font-mono: var(--font-fragment), ui-monospace, "SF Mono", Menlo, monospace;
 
-  --color-ground: #141518;
-  --color-well: #0e0f12;
-  --color-ink: #f2f2f0;
-  --color-ink-soft: #d5d6dc;
-  --color-muted: #a4a6ae;
+  --color-ground: #0c0c0e;
+  --color-well: #08080a;
+  --color-ink: #f4f3ef;
+  --color-ink-soft: #d3d1ca;
+  --color-muted: #a19f98;
   --color-amber: #f1c24c;
-  --color-amber-line: #e5ba54;
-  --color-hairline: rgb(255 255 255 / 0.12);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Where the optical chain pins: motion allowed and a viewport tall enough to hold its stage.
-   OpticalPipeline reads the same condition from PIN_QUERY. */
+/* Where the layers pin: motion allowed and a viewport tall enough to hold their stage.
+   LayerStack reads the same condition from PIN_QUERY. */
 @custom-variant pin {
   @media (prefers-reduced-motion: no-preference) and (min-height: 560px) {
+    @slot;
+  }
+}
+
+/* Everywhere else: the layers lie flat and finished. */
+@custom-variant flat {
+  @media (prefers-reduced-motion: reduce), (max-height: 559.98px) {
     @slot;
   }
 }
@@ -52,7 +57,7 @@ p {
 
 ::selection {
   background: var(--color-amber);
-  color: var(--color-ground);
+  color: #16130a;
 }
 
 :focus-visible {
@@ -75,80 +80,134 @@ a {
   }
 }
 
-/* macOS 27 Liquid Glass surfaces */
-.liquid-glass-dock {
-  background: linear-gradient(180deg, rgb(44 46 54 / 0.56) 0%, rgb(24 25 30 / 0.72) 100%);
-  backdrop-filter: blur(26px) saturate(190%) brightness(1.08);
-  -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.08);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.34),
-    inset 0 -1px 0 rgb(255 255 255 / 0.07),
-    0 0 0 0.5px rgb(255 255 255 / 0.18),
-    0 18px 44px rgb(0 0 0 / 0.55);
-}
-
-.liquid-glass-pill {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.18) 0%, rgb(255 255 255 / 0.08) 100%);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.36),
-    0 0 0 0.5px rgb(255 255 255 / 0.22),
-    0 8px 22px rgb(0 0 0 / 0.36);
-}
-
-.btn-amber {
-  background: linear-gradient(180deg, #f5ca5b 0%, #e1ae3a 100%);
-  color: var(--color-ground);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.48),
-    0 1px 3px rgb(0 0 0 / 0.4),
-    0 10px 26px rgb(241 194 76 / 0.16);
-  transition:
-    filter 150ms ease-out,
-    transform 150ms ease-out;
-}
-.btn-amber:hover {
-  filter: brightness(1.06);
-}
-.btn-amber:active {
-  transform: scale(0.98);
-}
-
-/* The easel a photograph sits on: hero, optical chain and stock specimen alike. */
-.print-frame {
+/*
+ * Liquid Glass, after Apple's Materials guidance: it belongs to the controls floating over content
+ * and never to the content, never sits on other glass, and is tinted only for the primary action.
+ *
+ * .glass is the regular material for page chrome. GlassSurface adds real refraction where the
+ * browser can bend a backdrop. .glass-loupe is only the rim: the canvas under it does the bending.
+ */
+.glass {
+  --rim: 135deg;
   position: relative;
-  overflow: hidden;
-  border-radius: 20px;
-  background: var(--color-well);
+  isolation: isolate;
+  background: rgb(30 30 33 / 0.42);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(0.92);
+  backdrop-filter: var(--refract, blur(18px)) saturate(180%) brightness(0.92);
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.15),
-    0 32px 90px rgb(0 0 0 / 0.68);
+    inset 0 0 14px rgb(255 255 255 / 0.05),
+    0 0 0 0.5px rgb(0 0 0 / 0.5),
+    0 1px 2px rgb(0 0 0 / 0.28),
+    0 14px 40px rgb(0 0 0 / 0.34);
 }
 
-/* Silver-halide grain (SVG fractalNoise) laid over a print */
-.optical-grain-layer {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-  mix-blend-mode: overlay;
+/* The lit edge: brightest towards the light, answered faintly on the far side. */
+.glass::before,
+.glass-loupe::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    var(--rim, 135deg),
+    rgb(255 255 255 / 0.72) 0%,
+    rgb(255 255 255 / 0.18) 26%,
+    rgb(255 255 255 / 0.05) 52%,
+    rgb(255 255 255 / 0.14) 78%,
+    rgb(255 255 255 / 0.42) 100%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
   pointer-events: none;
 }
 
-.no-scrollbar {
-  scrollbar-width: none;
+.glass-loupe {
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.22),
+    0 16px 36px rgb(0 0 0 / 0.34);
+  transition: scale 320ms var(--ease-out-expo);
 }
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+[data-held] > .glass-loupe {
+  scale: 1.06;
+}
+.glass-key:active {
+  scale: 0.95;
+}
+[data-gl="off"] .glass-loupe {
+  background: rgb(255 255 255 / 0.12);
+  -webkit-backdrop-filter: blur(10px) saturate(170%);
+  backdrop-filter: blur(10px) saturate(170%);
+}
+/* The wheel's focus shows on its glass, not round the whole strip. */
+.group\/wheel:focus-visible {
+  outline: none;
+}
+.group\/wheel:focus-visible .glass-loupe {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 3px;
 }
 
-/* A new frame comes up out of the dark of its mount. */
-@keyframes print-in {
-  from {
-    opacity: 0;
+/* The one tinted piece in any view. */
+.button-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  border-radius: 999px;
+  background: var(--color-amber);
+  color: #16130a;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.62),
+    inset 0 -5px 12px -7px rgb(255 238 190 / 0.45),
+    inset 0 0 0 0.5px rgb(120 78 0 / 0.35),
+    0 10px 28px rgb(0 0 0 / 0.32);
+  transition:
+    background-color 200ms ease-out,
+    scale 260ms var(--ease-out-expo);
+}
+.button-primary:hover {
+  background: #ffd467;
+}
+.button-primary:active {
+  scale: 0.965;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: rgb(30 30 33 / 0.96);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass-loupe,
+  [data-gl] .glass-loupe {
+    background: rgb(30 30 33 / 0.92);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
-.print-in {
-  animation: print-in 420ms var(--ease-out-expo) both;
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-ink: #fff;
+    --color-ink-soft: #f4f3ef;
+    --color-muted: #d3d1ca;
+  }
+  .glass,
+  .glass-loupe,
+  [data-gl] .glass-loupe {
+    background: #000;
+    box-shadow: 0 0 0 1px #fff;
+  }
+  .glass::before,
+  .glass-loupe::after {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,8 +7,6 @@ const CELL = 2;
 const TRAIL_CAPACITY = 20;
 /** How fast the field drifts against the page as it scrolls: a layer far behind the content. */
 const PARALLAX = 0.3;
-/** The field's strength over a section that sets none. */
-const DEFAULT_LEVEL = 0.5;
 /** The clock a still frame is drawn at when motion is reduced. */
 const STILL_TIME = 12;
 
@@ -24,7 +22,6 @@ precision highp float;
 uniform vec2 u_cells;
 uniform float u_time;
 uniform float u_scroll;
-uniform float u_level;
 uniform vec2 u_glow;
 uniform vec4 u_column;
 uniform float u_columnFalloff;
@@ -107,9 +104,6 @@ void main() {
     e += 0.42 * exp(-dot(d, d) / (rs * rs)) * exp(-s.z * 1.5);
   }
 
-  // The pointer plays over the open field only: where a section dims the field for its content, it dims too.
-  e *= smoothstep(0.45, 0.95, u_level);
-
   // The safelight: a warm pool on the horizon where the page closes. u_glow is its strength and its y.
   vec2 gp = (p - vec2(size.x * 0.5, u_glow.y)) / vec2(size.x * 0.44, size.y * 0.46);
   e += u_glow.x * 1.2 * exp(-dot(gp, gp));
@@ -121,7 +115,7 @@ void main() {
   float a = clamp(el * 1.5, 0.0, 1.0);
   float c = clouds(p + vec2(0.0, u_scroll), t, 340.0);
   float field = (0.014 + 0.04 * vig + smoothstep(0.38, 0.70, c) * (0.30 + 0.12 * vig)) * calm;
-  float cov = (field * u_level + el * 0.5) * u_intro;
+  float cov = (field + el * 0.5) * u_intro;
 
   if (cov < bayer8(cell) * 0.985 + 0.002) {
     fragColor = vec4(0.0);
@@ -137,7 +131,6 @@ const UNIFORMS = [
   "u_cells",
   "u_time",
   "u_scroll",
-  "u_level",
   "u_glow",
   "u_column",
   "u_columnFalloff",
@@ -171,14 +164,11 @@ function link(gl: WebGL2RenderingContext): WebGLProgram | null {
 
 /**
  * The Latent image from Argent's Open roll page, ported from its Metal shader: a fixed lattice of
- * cells behind the whole page, each lit or not by comparing its coverage with an ordered threshold.
+ * cells filling its parent, each lit or not by comparing its coverage with an ordered threshold.
  *
- * It reads the page through three attributes. `data-backdrop="0..1"` on a section sets the field's
- * strength while that section holds the middle of the viewport. `data-backdrop-calm` marks a column
- * of words the field keeps clear. `data-backdrop-glow` marks the section whose arrival brings up
- * a warm pool along its bottom edge.
- *
- * Without WebGL2 the page keeps its plain ground.
+ * `data-backdrop-calm` marks the column of words beside it that the field keeps clear. As the
+ * parent rises into view a warm pool comes up along its bottom edge. It draws only while in view,
+ * and without WebGL2 leaves the plain ground.
  */
 export function LatentBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -202,15 +192,13 @@ export function LatentBackdrop() {
     const vao = gl.createVertexArray();
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-backdrop]"));
-    const calmColumns = Array.from(document.querySelectorAll<HTMLElement>("[data-backdrop-calm]"));
-    const glowSection = document.querySelector<HTMLElement>("[data-backdrop-glow]");
+    const calm = host.parentElement?.querySelector<HTMLElement>("[data-backdrop-calm]");
 
     const pointer = { x: 0, y: 0, target: 0, presence: 0, dwell: 0, lastMove: 0 };
     const trail: { x: number; y: number; age: number }[] = [];
     const trailFlat = new Float32Array(TRAIL_CAPACITY * 4);
-    let level = Number(sections[0]?.dataset.backdrop ?? DEFAULT_LEVEL);
     let glow = 0;
+    let visible = false;
     let cells = { x: 1, y: 1 };
     let rafId = 0;
     const start = performance.now();
@@ -228,38 +216,23 @@ export function LatentBackdrop() {
       gl.viewport(0, 0, cells.x, cells.y);
     };
 
-    /** The strength the page asks for now, the pool's rise, and the column to keep clear. */
+    /** How far the pool has risen, and the column to keep clear, in the host's own pixels. */
     const readPage = () => {
       const viewport = window.innerHeight;
-      const middle = viewport / 2;
-      let targetLevel = DEFAULT_LEVEL;
-      for (const section of sections) {
-        const rect = section.getBoundingClientRect();
-        if (rect.top <= middle && rect.bottom > middle) {
-          targetLevel = Number(section.dataset.backdrop);
-          break;
-        }
-      }
+      const box = host.getBoundingClientRect();
+      const targetGlow = Math.min(1, Math.max(0, (viewport - box.top) / (viewport * 0.85)));
+      if (!calm) return { targetGlow, column: [0, 0, 0, 0] as const, falloff: 0 };
 
-      const glowRect = glowSection?.getBoundingClientRect();
-      const targetGlow = glowRect ? Math.min(1, Math.max(0, (viewport - glowRect.top) / (viewport * 0.85))) : 0;
-      const glowY = glowRect ? glowRect.bottom : viewport;
-
-      let column: [number, number, number, number] = [0, 0, 0, 0];
-      let falloff = 0;
-      for (const element of calmColumns) {
-        const rect = element.getBoundingClientRect();
-        if (rect.bottom < 0 || rect.top > viewport) continue;
-        const margin = 10;
-        const x = rect.left - margin;
-        const width = rect.width + margin * 2;
-        const room = Math.max(0, Math.min(x, host.clientWidth - (x + width)));
-        column = [x, rect.top - margin, width, rect.height + margin * 2];
-        falloff = Math.min(190, Math.max(64, 0.8 * room));
-        break;
-      }
-
-      return { targetLevel, targetGlow, glowY, column, falloff };
+      const rect = calm.getBoundingClientRect();
+      const margin = 10;
+      const x = rect.left - box.left - margin;
+      const width = rect.width + margin * 2;
+      const room = Math.max(0, Math.min(x, box.width - (x + width)));
+      return {
+        targetGlow,
+        column: [x, rect.top - box.top - margin, width, rect.height + margin * 2] as const,
+        falloff: Math.min(190, Math.max(64, 0.8 * room)),
+      };
     };
 
     const draw = (now: number) => {
@@ -268,11 +241,8 @@ export function LatentBackdrop() {
       const page = readPage();
 
       if (still) {
-        level = page.targetLevel;
         glow = page.targetGlow;
       } else {
-        const ease = 1 - Math.exp(-dt * 3.2);
-        level += (page.targetLevel - level) * ease;
         glow += (page.targetGlow - glow) * (1 - Math.exp(-dt * 6));
         pointer.presence += (pointer.target - pointer.presence) * (1 - Math.exp(-dt * 7));
         const resting = now - pointer.lastMove > 150;
@@ -299,8 +269,7 @@ export function LatentBackdrop() {
       gl.uniform2f(uniform.u_cells, cells.x, cells.y);
       gl.uniform1f(uniform.u_time, still ? STILL_TIME : elapsed);
       gl.uniform1f(uniform.u_scroll, still ? 0 : window.scrollY * PARALLAX);
-      gl.uniform1f(uniform.u_level, level);
-      gl.uniform2f(uniform.u_glow, glow, page.glowY);
+      gl.uniform2f(uniform.u_glow, glow, host.clientHeight);
       gl.uniform4f(uniform.u_column, ...page.column);
       gl.uniform1f(uniform.u_columnFalloff, page.falloff);
       gl.uniform4f(uniform.u_pointer, pointer.x, pointer.y, pointer.presence, pointer.dwell);
@@ -314,7 +283,7 @@ export function LatentBackdrop() {
     };
 
     const loop = (now: number) => {
-      rafId = requestAnimationFrame(loop);
+      rafId = visible ? requestAnimationFrame(loop) : 0;
       draw(now);
     };
     /** Under reduced motion the field holds still and is redrawn only when the page moves under it. */
@@ -324,14 +293,17 @@ export function LatentBackdrop() {
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 6) {
-        trail.unshift({ x: event.clientX, y: event.clientY, age: 0 });
+      if (event.pointerType !== "mouse" || !visible) return;
+      const box = host.getBoundingClientRect();
+      const x = event.clientX - box.left;
+      const y = event.clientY - box.top;
+      if (Math.hypot(x - pointer.x, y - pointer.y) > 6) {
+        trail.unshift({ x, y, age: 0 });
         if (trail.length > TRAIL_CAPACITY) trail.pop();
         pointer.lastMove = performance.now();
       }
-      pointer.x = event.clientX;
-      pointer.y = event.clientY;
+      pointer.x = x;
+      pointer.y = y;
       pointer.target = 1;
     };
     const onPointerLeave = () => {
@@ -344,6 +316,14 @@ export function LatentBackdrop() {
     });
     observer.observe(host);
     resize();
+    const watcher = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !still && !rafId) {
+        previous = performance.now();
+        rafId = requestAnimationFrame(loop);
+      }
+    });
+    watcher.observe(host);
 
     if (still) {
       window.addEventListener("scroll", redraw, { passive: true });
@@ -351,12 +331,12 @@ export function LatentBackdrop() {
     } else {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onPointerLeave);
-      rafId = requestAnimationFrame(loop);
     }
 
     return () => {
       cancelAnimationFrame(rafId);
       observer.disconnect();
+      watcher.disconnect();
       window.removeEventListener("scroll", redraw);
       window.removeEventListener("pointermove", onPointerMove);
       document.documentElement.removeEventListener("pointerleave", onPointerLeave);
@@ -366,7 +346,7 @@ export function LatentBackdrop() {
   }, []);
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <canvas ref={canvasRef} className="block [image-rendering:pixelated]" />
     </div>
   );

@@ -48,7 +48,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#141518",
+  themeColor: "#0c0c0e",
   colorScheme: "dark",
 };
 
@@ -62,7 +62,7 @@ export default function RootLayout({
       lang="en"
       className={`${hankenGrotesk.variable} ${fragmentMono.variable}`}
     >
-      <body className="antialiased selection:bg-[#f1c24c] selection:text-[#141518]">
+      <body className="antialiased selection:bg-[#f1c24c] selection:text-[#16130a]">
         {children}
       </body>
     </html>

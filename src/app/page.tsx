@@ -1,36 +1,32 @@
 import React from "react";
+import { preload } from "react-dom";
+import { Darkroom } from "@/components/Darkroom";
 import { DownloadFolio } from "@/components/DownloadFolio";
 import { Footer } from "@/components/Footer";
-import { HeroEnlarger } from "@/components/HeroEnlarger";
-import { LatentBackdrop } from "@/components/LatentBackdrop";
+import { LayerStack } from "@/components/LayerStack";
 import { Navigation } from "@/components/Navigation";
-import { OpticalPipeline } from "@/components/OpticalPipeline";
-import { FilmFilters } from "@/components/Print";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { SmoothScroll } from "@/components/SmoothScroll";
-import { StockGallery } from "@/components/StockGallery";
-import { WorkflowStage } from "@/components/WorkflowStage";
+import { Workflow } from "@/components/Workflow";
+import { PLATES } from "@/data/plates";
 import { latestStableRelease } from "@/lib/release";
 
 export default async function HomePage() {
   const release = await latestStableRelease();
+  // The opening is drawn from this one, and only a script would otherwise ask for it.
+  preload(PLATES.alpine.texture, { as: "image", fetchPriority: "high" });
 
   return (
     <>
       <SmoothScroll />
-      <FilmFilters />
-      <LatentBackdrop />
       <Navigation downloadHref={release.href} />
-      <div className="relative z-10">
-        <main>
-          <HeroEnlarger release={release} />
-          <OpticalPipeline />
-          <StockGallery />
-          <WorkflowStage />
-          <DownloadFolio release={release} />
-        </main>
-        <Footer />
-      </div>
+      <main>
+        <Darkroom release={release} />
+        <LayerStack />
+        <Workflow />
+        <DownloadFolio release={release} />
+      </main>
+      <Footer />
       <ScrollThumb />
     </>
   );

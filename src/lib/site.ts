@@ -3,7 +3,7 @@ export const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   : process.env.VERCEL_URL
     ? `https://${process.env.VERCEL_URL}`
-    : "https://argent-film.vercel.app";
+    : "https://argent.cyr1en.dev";
 
 export const REPO_URL = "https://github.com/CyR1en/Argent";
 export const RELEASES_URL = `${REPO_URL}/releases`;

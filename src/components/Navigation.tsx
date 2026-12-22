@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { onScrollFrame } from "@/lib/scroll";
 import { REPO_URL } from "@/lib/site";
@@ -18,6 +19,7 @@ const SECTIONS = [
  * so a view has one tinted action.
  */
 export function Navigation({ downloadHref }: { downloadHref: string }) {
+  const isHome = usePathname() === "/";
   const [current, setCurrent] = useState<string | null>(null);
   const [past, setPast] = useState(false);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -59,9 +61,9 @@ export function Navigation({ downloadHref }: { downloadHref: string }) {
     <header className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-3 sm:top-4">
       <GlassSurface className="pointer-events-auto flex h-[52px] items-center gap-1 rounded-full p-1.5 pl-2">
         <a
-          href="#top"
+          href={isHome ? "#top" : "/"}
           className="inline-flex h-10 items-center gap-2 rounded-full pl-1 pr-3 text-ink"
-          aria-label="Argent, back to the top"
+          aria-label={isHome ? "Argent, back to the top" : "Argent, home"}
         >
           <ArgentMark size={30} />
           <span className="text-[17px] font-semibold tracking-[-0.022em]">Argent</span>
@@ -77,7 +79,7 @@ export function Navigation({ downloadHref }: { downloadHref: string }) {
             {SECTIONS.map((section) => (
               <li key={section.id}>
                 <a
-                  href={`#${section.id}`}
+                  href={`${isHome ? "" : "/"}#${section.id}`}
                   aria-current={current === section.id ? "location" : undefined}
                   className="relative flex h-10 items-center rounded-full px-4 text-[14.5px] font-medium text-ink/80 transition-colors duration-200 hover:text-ink aria-[current]:text-ink"
                 >

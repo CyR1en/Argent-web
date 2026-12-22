@@ -1,3 +1,4 @@
+import Link from "next/link";
 import React from "react";
 import { REPO_URL, RELEASES_URL } from "@/lib/site";
 import { ArgentMark } from "./ArgentMark";
@@ -7,6 +8,8 @@ const LINKS = [
   { label: "Inside the film model", href: `${REPO_URL}/blob/main/bake/README.md` },
   { label: "Notices & licences", href: `${REPO_URL}/blob/main/NOTICE` },
 ];
+
+const LINK_CLASS = "transition-colors duration-150 hover:text-ink hover:underline";
 
 export function Footer() {
   return (
@@ -26,17 +29,20 @@ export function Footer() {
                 href={link.href}
                 target="_blank"
                 rel="noreferrer"
-                className="transition-colors duration-150 hover:text-ink hover:underline"
+                className={LINK_CLASS}
               >
                 {link.label}
               </a>
             ))}
+            <Link href="/privacy" className={LINK_CLASS}>
+              Privacy
+            </Link>
           </nav>
         </div>
 
         <p className="mt-7 max-w-[100ch] text-[12.5px] leading-[1.7]">
-          Built with DINOv3. Subject, Background, and Sky use optional models
-          under their own non-commercial terms. Kodak, Portra, Ektar, Gold,
+          Built with DINOv3. Subject, Background, Sky, and Remove use optional
+          models under their own non-commercial terms. Kodak, Portra, Ektar, Gold,
           ColorPlus, UltraMax, and Vision3 are trademarks of Eastman Kodak
           Company. Fujifilm, Fujicolor, Pro 400H, C200, and Superia are
           trademarks of FUJIFILM Corporation. CineStill is a trademark of
